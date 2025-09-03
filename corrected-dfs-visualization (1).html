@@ -1,0 +1,1476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DfS Network Visualization</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            margin: 0;
+            padding: 0;
+            background: #ffffff;
+            color: #333;
+            overflow: hidden;
+        }
+        
+        #container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+        
+        .controls {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 100;
+            background: #ffffff;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+            border: 1px solid #e0e0e0;
+        }
+        
+        .controls h3 {
+            margin: 0 0 15px 0;
+            font-size: 16px;
+            font-weight: 600;
+            color: #333;
+        }
+        
+        .control-btn {
+            display: inline-block;
+            margin: 5px;
+            padding: 8px 16px;
+            background: #f5f5f5;
+            border: 1px solid #ddd;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 14px;
+            color: #555;
+        }
+        
+        .control-btn:hover {
+            background: #e8e8e8;
+            transform: translateY(-1px);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+        
+        .control-btn.active {
+            background: #2196F3;
+            color: white;
+            border-color: #2196F3;
+            box-shadow: 0 4px 12px rgba(33, 150, 243, 0.3);
+        }
+        
+        #info-card {
+            position: absolute;
+            padding: 20px;
+            background: #ffffff;
+            border-radius: 12px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+            border: 1px solid #e0e0e0;
+            font-size: 14px;
+            display: none;
+            z-index: 1000;
+            max-width: 350px;
+            min-width: 250px;
+        }
+        
+        #info-card h3 {
+            margin: 0 0 15px 0;
+            font-size: 18px;
+            font-weight: 600;
+            color: #333;
+            border-bottom: 2px solid #2196F3;
+            padding-bottom: 10px;
+        }
+        
+        #info-card .info-section {
+            margin: 12px 0;
+        }
+        
+        #info-card .info-section h4 {
+            margin: 0 0 8px 0;
+            font-size: 14px;
+            font-weight: 600;
+            color: #666;
+        }
+        
+        #info-card .info-item {
+            display: flex;
+            justify-content: space-between;
+            margin: 5px 0;
+            padding: 4px 8px;
+            background: #f8f9fa;
+            border-radius: 4px;
+        }
+        
+        #info-card .info-label {
+            color: #666;
+        }
+        
+        #info-card .info-value {
+            font-weight: 600;
+            color: #2196F3;
+        }
+        
+        #info-card .close-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #f5f5f5;
+            border: 1px solid #ddd;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            color: #666;
+            transition: all 0.3s;
+        }
+        
+        #info-card .close-btn:hover {
+            background: #e8e8e8;
+            color: #333;
+        }
+        
+        .legend {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: #ffffff;
+            padding: 20px;
+            border-radius: 12px;
+            font-size: 14px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+            border: 1px solid #e0e0e0;
+        }
+        
+        .legend h4 {
+            margin: 0 0 12px 0;
+            font-size: 14px;
+            font-weight: 600;
+            color: #333;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin: 8px 0;
+        }
+        
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            margin-right: 10px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        
+        .stakeholder-legend {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #eee;
+        }
+        
+        .stakeholder-legend-item {
+            display: flex;
+            align-items: center;
+            margin: 5px 0;
+            font-size: 12px;
+        }
+        
+        .stakeholder-legend-color {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+        
+        .info-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: #ffffff;
+            padding: 15px 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+            border: 1px solid #e0e0e0;
+            font-size: 13px;
+            color: #666;
+        }
+        
+        svg {
+            width: 100%;
+            height: 100%;
+        }
+        
+        .node {
+            cursor: pointer;
+        }
+        
+        .node circle {
+            transition: all 0.3s;
+            filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.1));
+        }
+        
+        .node:hover circle {
+            filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.2));
+        }
+        
+        .node text {
+            font-size: 11px;
+            font-weight: 600;
+            text-anchor: middle;
+            pointer-events: none;
+            fill: #000;
+        }
+        
+        .node.large-node text {
+            font-size: 13px;
+        }
+        
+        .node.small-node text {
+            font-size: 9px;
+        }
+        
+        .stakeholder-node {
+            cursor: pointer;
+        }
+        
+        .stakeholder-node circle {
+            transition: all 0.3s;
+        }
+        
+        .stakeholder-node:hover circle {
+            opacity: 1 !important;
+            filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.3));
+        }
+        
+        .stakeholder-node text {
+            font-size: 8px;
+            font-weight: 600;
+            fill: #000;
+            text-anchor: middle;
+        }
+        
+        .stakeholder-node.highlighted circle {
+            stroke: #000;
+            stroke-width: 3;
+            filter: drop-shadow(0 0 10px rgba(0, 0, 0, 0.5));
+            opacity: 1 !important;
+        }
+        
+        .stakeholder-node.dimmed {
+            opacity: 0.2;
+        }
+        
+        .link {
+            fill: none;
+            stroke-opacity: 0.2;
+            transition: all 0.3s;
+        }
+        
+        .link.highlighted {
+            stroke-opacity: 0.7;
+            stroke-width: 2.5;
+        }
+        
+        .stakeholder-link {
+            fill: none;
+            stroke: #999;
+            stroke-width: 1;
+            stroke-dasharray: 3, 3;
+            stroke-opacity: 0.3;
+            pointer-events: none;
+        }
+        
+        .stakeholder-link.highlighted {
+            stroke-opacity: 1;
+            stroke-width: 2.5;
+            stroke: #333;
+        }
+        
+        .solution-stakeholder-link {
+            fill: none;
+            stroke: #666;
+            stroke-width: 1;
+            stroke-opacity: 0.2;
+            pointer-events: none;
+        }
+        
+        .solution-stakeholder-link.highlighted {
+            stroke-opacity: 0.8;
+            stroke-width: 2;
+            stroke: #2196F3;
+        }
+        
+        .node.highlighted circle {
+            stroke: #333;
+            stroke-width: 3;
+            filter: drop-shadow(0 0 12px rgba(0, 0, 0, 0.3));
+        }
+        
+        .node.selected circle {
+            stroke: #2196F3;
+            stroke-width: 4;
+            filter: drop-shadow(0 0 15px rgba(33, 150, 243, 0.5));
+        }
+        
+        .node.dimmed {
+            opacity: 0.2;
+        }
+        
+        .link.dimmed {
+            opacity: 0.05;
+        }
+        
+        .stakeholder-link.dimmed {
+            opacity: 0.05;
+        }
+        
+        .solution-stakeholder-link.dimmed {
+            opacity: 0.05;
+        }
+        
+        .click-instruction {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(33, 150, 243, 0.1);
+            border: 1px solid #2196F3;
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-size: 13px;
+            color: #2196F3;
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div class="controls">
+            <h3>Layout Type</h3>
+            <div class="control-btn active" onclick="setLayout('radial')">Radial</div>
+            <div class="control-btn" onclick="setLayout('force')">Force</div>
+            <div class="control-btn" onclick="setLayout('hierarchical')">Hierarchical</div>
+        </div>
+        
+        <div class="info-panel">
+            <strong>Click any node</strong> to see all connections
+        </div>
+        
+        <div class="legend">
+            <h4>Node Types</h4>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #4CAF50;"></div>
+                <span>Factors (F1-F16)</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #FF9800;"></div>
+                <span>Challenges (C1.1-C3.9)</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #2196F3;"></div>
+                <span>Solutions (S1.1-S3.4)</span>
+            </div>
+            
+            <div class="stakeholder-legend">
+                <h4>Stakeholders</h4>
+                <div class="stakeholder-legend-item">
+                    <div class="stakeholder-legend-color" style="background: #FF6B6B;"></div>
+                    <span>Dev (Developer)</span>
+                </div>
+                <div class="stakeholder-legend-item">
+                    <div class="stakeholder-legend-color" style="background: #4ECDC4;"></div>
+                    <span>DfSP (DfS Professional)</span>
+                </div>
+                <div class="stakeholder-legend-item">
+                    <div class="stakeholder-legend-color" style="background: #45B7D1;"></div>
+                    <span>Des (Designer)</span>
+                </div>
+                <div class="stakeholder-legend-item">
+                    <div class="stakeholder-legend-color" style="background: #F7DC6F;"></div>
+                    <span>Con (Contractor)</span>
+                </div>
+                <div class="stakeholder-legend-item">
+                    <div class="stakeholder-legend-color" style="background: #BB8FCE;"></div>
+                    <span>Others</span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="click-instruction">
+            💡 Click any circle to see all connections
+        </div>
+        
+        <div id="info-card">
+            <span class="close-btn" onclick="closeInfoCard()">×</span>
+            <h3 id="info-title"></h3>
+            <div id="info-content"></div>
+        </div>
+    </div>
+
+    <script>
+        // Importance scores
+        const importanceScores = {
+            factors: {
+                'F1': 22, 'F2': 14, 'F3': 30, 'F4': 12, 'F5': 10, 'F6': 17,
+                'F7': 9, 'F8': 18, 'F9': 23, 'F10': 11, 'F11': 6, 'F12': 11,
+                'F13': 10, 'F14': 13, 'F15': 26, 'F16': 6
+            },
+            challenges: {
+                'C1.1': 1, 'C1.2': 2, 'C1.3': 1, 'C1.4': 4, 'C1.5': 1, 'C1.6': 4,
+                'C1.7': 3, 'C1.8': 2, 'C1.9': 1, 'C1.10': 1, 'C1.11': 1, 'C1.12': 1,
+                'C2.1': 3, 'C2.2': 4, 'C2.3': 3, 'C2.4': 4, 'C2.5': 1, 'C2.6': 2,
+                'C2.7': 3, 'C2.8': 3, 'C2.9': 5, 'C2.10': 2, 'C2.11': 3, 'C2.12': 2,
+                'C2.13': 1, 'C2.14': 1, 'C2.15': 2, 'C2.16': 3, 'C2.17': 2, 'C2.18': 2,
+                'C2.19': 1, 'C2.20': 2, 'C2.21': 1, 'C3.1': 8, 'C3.2': 2, 'C3.3': 1,
+                'C3.4': 2, 'C3.5': 3, 'C3.6': 4, 'C3.7': 2, 'C3.8': 1, 'C3.9': 1
+            },
+            solutions: {
+                'S1.1': 11, 'S1.2': 9, 'S1.3': 2, 'S2.1': 17, 'S2.2': 12,
+                'S2.3': 17, 'S2.4': 4, 'S3.1': 8, 'S3.2': 5, 'S3.3': 6, 'S3.4': 5
+            }
+        };
+        
+        // Stakeholder distribution data
+        const stakeholderData = {
+            'S2.1': { Dev: 8.0, DfSP: 4.0, Des: 4.0, Con: 1.0, Others: 0 },
+            'S2.3': { Dev: 10.0, DfSP: 2.0, Des: 1.0, Con: 1.0, Others: 3.0 },
+            'S2.2': { Dev: 1.0, DfSP: 5.0, Des: 2.0, Con: 2.0, Others: 2.0 },
+            'S1.1': { Dev: 3.0, DfSP: 2.0, Des: 1.0, Con: 2.0, Others: 3.0 },
+            'S1.2': { Dev: 2.0, DfSP: 2.0, Des: 2.0, Con: 1.0, Others: 2.0 },
+            'S3.1': { Dev: 2.0, DfSP: 1.0, Des: 0, Con: 3.0, Others: 2.0 },
+            'S3.3': { Dev: 2.0, DfSP: 0, Des: 2.0, Con: 1.0, Others: 1.0 },
+            'S3.4': { Dev: 1.0, DfSP: 1.0, Des: 1.0, Con: 2.0, Others: 0 },
+            'S3.2': { Dev: 1.0, DfSP: 1.0, Des: 1.0, Con: 1.0, Others: 1.0 },
+            'S2.4': { Dev: 0, DfSP: 1.0, Des: 2.0, Con: 0, Others: 1.0 },
+            'S1.3': { Dev: 0, DfSP: 1.0, Des: 1.0, Con: 0, Others: 0 }
+        };
+        
+        // CORRECTED Challenge-Stakeholder relationship data with contributions
+        const challengeStakeholderContributions = {
+            'C3.1': { solution: 'S3.1', mentions: 8, contribution: '8/8', stakeholders: { Dev: 2, Con: 3, DfSP: 1, Others: 2 } },
+            'C2.9': { solution: 'S2.3', mentions: 5, contribution: '5/17', stakeholders: { Dev: 4, DfSP: 1 } },
+            'C1.4': { solution: 'S1.2', mentions: 4, contribution: '4/9', stakeholders: { Dev: 1, Des: 2, DfSP: 1 } },
+            'C1.6': { solution: 'S1.1', mentions: 4, contribution: '4/11', stakeholders: { Con: 1, DfSP: 2, Others: 1 } },
+            'C2.2': { solution: 'S2.1', mentions: 4, contribution: '4/17', stakeholders: { Dev: 3, Des: 1 } },
+            'C2.4': { solution: 'S2.1', mentions: 4, contribution: '4/17', stakeholders: { Dev: 2, Con: 1, DfSP: 1 } },
+            'C3.6': { solution: 'S3.4', mentions: 4, contribution: '4/5', stakeholders: { Dev: 1, Con: 1, Des: 1, DfSP: 1 } },
+            'C1.7': { solution: 'S1.1', mentions: 3, contribution: '3/11', stakeholders: { Dev: 1, Des: 1, Others: 1 } },
+            'C2.1': { solution: 'S2.1', mentions: 3, contribution: '3/17', stakeholders: { Dev: 1, Des: 1, DfSP: 1 } },
+            'C2.3': { solution: 'S2.3', mentions: 3, contribution: '3/17', stakeholders: { Dev: 2, Des: 1 } },
+            'C2.7': { solution: 'S2.4', mentions: 3, contribution: '3/4', stakeholders: { Des: 1, DfSP: 1, Others: 1 } },
+            'C2.8': { solution: 'S2.2', mentions: 3, contribution: '3/12', stakeholders: { Des: 1, Others: 2 } },
+            'C2.11': { solution: 'S2.2', mentions: 3, contribution: '3/12', stakeholders: { DfSP: 3 } },
+            'C2.15': { solution: 'S2.1', mentions: 3, contribution: '3/17', stakeholders: { Dev: 2 } },
+            'C2.16': { solution: 'S2.2', mentions: 3, contribution: '3/12', stakeholders: { Con: 1, Des: 1, DfSP: 1 } },
+            'C3.5': { solution: 'S3.2', mentions: 3, contribution: '3/5', stakeholders: { Des: 1, DfSP: 1, Others: 1 } },
+            'C1.2': { solution: 'S1.2', mentions: 2, contribution: '2/9', stakeholders: { Con: 1, Others: 1 } },
+            'C1.8': { solution: 'S1.2', mentions: 2, contribution: '2/9', stakeholders: { Dev: 1, Others: 1 } },
+            'C2.6': { solution: 'S2.3', mentions: 2, contribution: '2/17', stakeholders: { Dev: 1, Others: 1 } },
+            'C2.10': { solution: 'S2.3', mentions: 2, contribution: '2/17', stakeholders: { Dev: 2 } },
+            'C2.12': { solution: 'S2.3', mentions: 2, contribution: '2/17', stakeholders: { DfSP: 1, Others: 1 } },
+            'C2.17': { solution: 'S2.2', mentions: 2, contribution: '2/12', stakeholders: { Dev: 1, DfSP: 1 } },
+            'C2.18': { solution: 'S2.3', mentions: 2, contribution: '2/17', stakeholders: { Dev: 1, Others: 1 } },
+            'C2.20': { solution: 'S2.1', mentions: 2, contribution: '2/17', stakeholders: { Des: 1, DfSP: 1 } },
+            'C3.2': { solution: 'S3.2', mentions: 2, contribution: '2/5', stakeholders: { Dev: 1, Con: 1 } },
+            'C3.4': { solution: 'S3.3', mentions: 2, contribution: '2/6', stakeholders: { Dev: 1, Des: 1 } },
+            'C3.7': { solution: 'S3.3', mentions: 2, contribution: '2/6', stakeholders: { Con: 1, Des: 1 } },
+            'C1.1': { solution: 'S1.1', mentions: 1, contribution: '1/11', stakeholders: { Con: 1 } },
+            'C1.3': { solution: 'S1.1', mentions: 1, contribution: '1/11', stakeholders: { Dev: 1 } },
+            'C1.5': { solution: 'S1.3', mentions: 1, contribution: '1/2', stakeholders: { DfSP: 1 } },
+            'C1.9': { solution: 'S1.2', mentions: 1, contribution: '1/9', stakeholders: { DfSP: 1 } },
+            'C1.10': { solution: 'S1.3', mentions: 1, contribution: '1/2', stakeholders: { Des: 1 } },
+            'C1.11': { solution: 'S1.1', mentions: 1, contribution: '1/11', stakeholders: { Dev: 1 } },
+            'C1.12': { solution: 'S1.1', mentions: 1, contribution: '1/11', stakeholders: { Others: 1 } },
+            'C2.5': { solution: 'S2.3', mentions: 1, contribution: '1/17', stakeholders: { Con: 1 } },
+            'C2.13': { solution: 'S2.1', mentions: 1, contribution: '1/17', stakeholders: { Des: 1 } },
+            'C2.14': { solution: 'S2.2', mentions: 1, contribution: '1/12', stakeholders: { Con: 1 } },
+            'C2.19': { solution: 'S2.4', mentions: 1, contribution: '1/4', stakeholders: { Des: 1 } },
+            'C2.21': { solution: 'S2.1', mentions: 1, contribution: '1/17', stakeholders: { DfSP: 1 } },
+            'C3.3': { solution: 'S3.3', mentions: 1, contribution: '1/6', stakeholders: { Others: 1 } },
+            'C3.8': { solution: 'S3.3', mentions: 1, contribution: '1/6', stakeholders: { Dev: 1 } },
+            'C3.9': { solution: 'S3.4', mentions: 1, contribution: '1/5', stakeholders: { Con: 1 } }
+        };
+        
+        // Stakeholder colors
+        const stakeholderColors = {
+            Dev: '#FF6B6B',
+            DfSP: '#4ECDC4',
+            Des: '#45B7D1',
+            Con: '#F7DC6F',
+            Others: '#BB8FCE'
+        };
+        
+        // Enhanced node radius calculation with more contrast
+        function getNodeRadius(node) {
+            let importance = 1;
+            let baseSize, maxSize;
+            
+            if (node.type === 'factor') {
+                importance = importanceScores.factors[node.id] || 1;
+                baseSize = 8;
+                maxSize = 50;
+                return baseSize + (Math.pow(importance / 30, 1.5) * (maxSize - baseSize));
+            } else if (node.type === 'challenge') {
+                importance = importanceScores.challenges[node.id] || 1;
+                baseSize = 6;
+                maxSize = 40;
+                return baseSize + (Math.pow(importance / 8, 1.5) * (maxSize - baseSize));
+            } else if (node.type === 'solution') {
+                importance = importanceScores.solutions[node.id] || 1;
+                baseSize = 8;
+                maxSize = 45;
+                return baseSize + (Math.pow(importance / 17, 1.5) * (maxSize - baseSize));
+            } else if (node.type === 'stakeholder') {
+                return 3 + Math.sqrt(node.value) * 3;
+            }
+            return 15;
+        }
+        
+        function getNodeClass(node) {
+            const radius = getNodeRadius(node);
+            if (radius > 35) return 'large-node';
+            if (radius < 15) return 'small-node';
+            return '';
+        }
+        
+        // Color scales
+        const colorScale = {
+            factor: '#4CAF50',
+            challenge: '#FF9800',
+            solution: '#2196F3'
+        };
+        
+        // Data preparation
+        const factors = ['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12', 'F13', 'F14', 'F15', 'F16'];
+        const challenges = ['C1.1', 'C1.2', 'C1.3', 'C1.4', 'C1.5', 'C1.6', 'C1.7', 'C1.8', 'C1.9', 'C1.10', 'C1.11', 'C1.12',
+                          'C2.1', 'C2.2', 'C2.3', 'C2.4', 'C2.5', 'C2.6', 'C2.7', 'C2.8', 'C2.9', 'C2.10', 'C2.11', 'C2.12',
+                          'C2.13', 'C2.14', 'C2.15', 'C2.16', 'C2.17', 'C2.18', 'C2.19', 'C2.20', 'C2.21',
+                          'C3.1', 'C3.2', 'C3.3', 'C3.4', 'C3.5', 'C3.6', 'C3.7', 'C3.8', 'C3.9'];
+        const solutions = ['S1.1', 'S1.2', 'S1.3', 'S2.1', 'S2.2', 'S2.3', 'S2.4', 'S3.1', 'S3.2', 'S3.3', 'S3.4'];
+        
+        // Connections data
+        const connections = {
+            factorToChallenge: [
+                ['F1', 'C1.5'], ['F1', 'C1.8'], ['F1', 'C1.9'], ['F1', 'C1.10'], 
+                ['F1', 'C1.11'], ['F1', 'C1.12'], ['F1', 'C2.1'], ['F1', 'C2.2'], 
+                ['F1', 'C2.3'], ['F1', 'C2.15'], ['F1', 'C2.20'], ['F1', 'C2.21'],
+                ['F2', 'C2.4'], ['F2', 'C2.6'], ['F2', 'C3.1'],
+                ['F3', 'C1.1'], ['F3', 'C1.3'], ['F3', 'C1.6'], ['F3', 'C1.7'], 
+                ['F3', 'C1.11'], ['F3', 'C1.12'], ['F3', 'C2.3'], ['F3', 'C2.8'], 
+                ['F3', 'C2.12'], ['F3', 'C2.16'], ['F3', 'C3.1'],
+                ['F4', 'C2.4'], ['F4', 'C3.1'],
+                ['F5', 'C1.2'], ['F5', 'C1.8'], ['F5', 'C2.17'], ['F5', 'C3.4'], 
+                ['F5', 'C3.8'], ['F5', 'C3.9'],
+                ['F6', 'C1.2'], ['F6', 'C1.4'], ['F6', 'C2.13'], ['F6', 'C2.17'], 
+                ['F6', 'C3.2'], ['F6', 'C3.3'], ['F6', 'C3.5'], ['F6', 'C3.7'],
+                ['F7', 'C1.7'], ['F7', 'C1.9'], ['F7', 'C2.17'], ['F7', 'C3.7'], 
+                ['F7', 'C3.8'],
+                ['F8', 'C1.12'], ['F8', 'C2.3'], ['F8', 'C2.5'], ['F8', 'C2.6'], 
+                ['F8', 'C2.9'], ['F8', 'C2.10'], ['F8', 'C2.12'], ['F8', 'C2.18'], 
+                ['F8', 'C3.4'],
+                ['F9', 'C1.6'], ['F9', 'C1.11'], ['F9', 'C2.8'], ['F9', 'C2.11'], 
+                ['F9', 'C2.12'], ['F9', 'C2.16'], ['F9', 'C2.17'], ['F9', 'C3.3'], 
+                ['F9', 'C3.6'],
+                ['F10', 'C1.6'], ['F10', 'C2.7'], ['F10', 'C2.19'], ['F10', 'C2.20'], 
+                ['F10', 'C2.21'],
+                ['F11', 'C1.2'], ['F11', 'C2.14'], ['F11', 'C2.17'], ['F11', 'C3.9'],
+                ['F12', 'C1.4'], ['F12', 'C1.9'], ['F12', 'C3.2'], ['F12', 'C3.3'], 
+                ['F12', 'C3.4'], ['F12', 'C3.8'],
+                ['F13', 'C1.12'], ['F13', 'C2.3'], ['F13', 'C2.5'], ['F13', 'C2.6'], 
+                ['F13', 'C2.20'], ['F13', 'C2.21'],
+                ['F14', 'C1.1'], ['F14', 'C1.7'], ['F14', 'C2.4'], ['F14', 'C2.7'], 
+                ['F14', 'C2.14'], ['F14', 'C2.19'],
+                ['F15', 'C1.3'], ['F15', 'C1.5'], ['F15', 'C1.10'], ['F15', 'C2.2'], 
+                ['F15', 'C2.9'], ['F15', 'C2.10'], ['F15', 'C2.13'], ['F15', 'C2.15'], 
+                ['F15', 'C2.18'], ['F15', 'C2.19'], ['F15', 'C3.2'], ['F15', 'C3.6'],
+                ['F16', 'C1.2'], ['F16', 'C2.2']
+            ],
+            challengeToSolution: [
+                ['C1.1', 'S1.1'], ['C1.3', 'S1.1'], ['C1.6', 'S1.1'], ['C1.7', 'S1.1'], 
+                ['C1.11', 'S1.1'], ['C1.12', 'S1.1'],
+                ['C1.2', 'S1.2'], ['C1.4', 'S1.2'], ['C1.8', 'S1.2'], ['C1.9', 'S1.2'],
+                ['C1.5', 'S1.3'], ['C1.10', 'S1.3'],
+                ['C2.1', 'S2.1'], ['C2.2', 'S2.1'], ['C2.4', 'S2.1'], ['C2.13', 'S2.1'], 
+                ['C2.15', 'S2.1'], ['C2.20', 'S2.1'], ['C2.21', 'S2.1'],
+                ['C2.8', 'S2.2'], ['C2.11', 'S2.2'], ['C2.14', 'S2.2'], ['C2.16', 'S2.2'], 
+                ['C2.17', 'S2.2'],
+                ['C2.3', 'S2.3'], ['C2.5', 'S2.3'], ['C2.6', 'S2.3'], ['C2.9', 'S2.3'], 
+                ['C2.10', 'S2.3'], ['C2.12', 'S2.3'], ['C2.18', 'S2.3'],
+                ['C2.7', 'S2.4'], ['C2.19', 'S2.4'],
+                ['C3.1', 'S3.1'],
+                ['C3.2', 'S3.2'], ['C3.5', 'S3.2'],
+                ['C3.3', 'S3.3'], ['C3.4', 'S3.3'], ['C3.7', 'S3.3'], ['C3.8', 'S3.3'],
+                ['C3.6', 'S3.4'], ['C3.9', 'S3.4']
+            ]
+        };
+        
+        // Create nodes and links
+        const nodes = [];
+        const nodeMap = {};
+        
+        // Add nodes with importance scores
+        factors.forEach((id, i) => {
+            const node = { 
+                id, 
+                type: 'factor', 
+                index: i,
+                importance: importanceScores.factors[id] || 1
+            };
+            nodes.push(node);
+            nodeMap[id] = node;
+        });
+        
+        challenges.forEach((id, i) => {
+            const node = { 
+                id, 
+                type: 'challenge', 
+                index: i,
+                importance: importanceScores.challenges[id] || 1,
+                stakeholderContribution: challengeStakeholderContributions[id] || {}
+            };
+            nodes.push(node);
+            nodeMap[id] = node;
+        });
+        
+        solutions.forEach((id, i) => {
+            const node = { 
+                id, 
+                type: 'solution', 
+                index: i,
+                importance: importanceScores.solutions[id] || 1,
+                stakeholders: stakeholderData[id] || {}
+            };
+            nodes.push(node);
+            nodeMap[id] = node;
+        });
+        
+        // Create links
+        const links = [];
+        connections.factorToChallenge.forEach(([source, target]) => {
+            links.push({ source: nodeMap[source], target: nodeMap[target], type: 'f2c' });
+        });
+        connections.challengeToSolution.forEach(([source, target]) => {
+            links.push({ source: nodeMap[source], target: nodeMap[target], type: 'c2s' });
+        });
+        
+        // Set up SVG
+        const width = window.innerWidth;
+        const height = window.innerHeight;
+        const centerX = width / 2;
+        const centerY = height / 2;
+        
+        const svg = d3.select('#container')
+            .append('svg')
+            .attr('width', width)
+            .attr('height', height);
+        
+        const g = svg.append('g');
+        
+        // Add zoom behavior
+        const zoom = d3.zoom()
+            .scaleExtent([0.3, 4])
+            .on('zoom', (event) => {
+                g.attr('transform', event.transform);
+            });
+        
+        svg.call(zoom);
+        
+        // Create arrow markers
+        svg.append('defs').selectAll('marker')
+            .data(['f2c', 'c2s'])
+            .enter().append('marker')
+            .attr('id', d => `arrow-${d}`)
+            .attr('viewBox', '0 0 10 10')
+            .attr('refX', 25)
+            .attr('refY', 5)
+            .attr('markerWidth', 6)
+            .attr('markerHeight', 6)
+            .attr('orient', 'auto')
+            .append('path')
+            .attr('d', 'M 0 0 L 10 5 L 0 10 z')
+            .attr('fill', d => d === 'f2c' ? colorScale.challenge : colorScale.solution)
+            .attr('opacity', 0.4);
+        
+        // Draw links
+        const link = g.append('g')
+            .selectAll('.link')
+            .data(links)
+            .enter().append('path')
+            .attr('class', 'link')
+            .attr('stroke', d => d.type === 'f2c' ? colorScale.challenge : colorScale.solution)
+            .attr('stroke-width', 1.5)
+            .attr('marker-end', d => `url(#arrow-${d.type})`);
+        
+        // Group for stakeholder links (drawn before nodes so they appear behind)
+        const stakeholderLinkGroup = g.append('g').attr('class', 'stakeholder-links');
+        const solutionStakeholderLinkGroup = g.append('g').attr('class', 'solution-stakeholder-links');
+        
+        // Draw nodes
+        const node = g.append('g')
+            .selectAll('.node')
+            .data(nodes)
+            .enter().append('g')
+            .attr('class', d => `node ${getNodeClass(d)}`)
+            .on('click', handleNodeClick);
+        
+        node.append('circle')
+            .attr('r', d => getNodeRadius(d))
+            .attr('fill', d => colorScale[d.type])
+            .attr('stroke', '#fff')
+            .attr('stroke-width', 2);
+        
+        node.append('text')
+            .text(d => d.id)
+            .attr('dy', '0.3em');
+        
+        // Add stakeholder nodes for solutions
+        const stakeholderNodes = g.append('g')
+            .selectAll('.stakeholder-group')
+            .data(nodes.filter(d => d.type === 'solution'))
+            .enter().append('g')
+            .attr('class', 'stakeholder-group');
+        
+        // Store stakeholder satellite positions
+        const stakeholderPositions = {};
+        let allStakeholderNodes = [];
+        
+        // Function to position stakeholder satellites and create links
+        function addStakeholderSatellites() {
+            allStakeholderNodes = [];
+            stakeholderNodes.each(function(d) {
+                const group = d3.select(this);
+                const mainRadius = getNodeRadius(d);
+                const stakeholders = d.stakeholders;
+                const stakeholderList = Object.entries(stakeholders).filter(([k, v]) => v > 0);
+                
+                stakeholderList.forEach(([stakeholder, value], i) => {
+                    const angle = (i / stakeholderList.length) * 2 * Math.PI - Math.PI / 2;
+                    const distance = mainRadius + 25;
+                    const radius = 3 + Math.sqrt(value) * 3;
+                    
+                    const x = distance * Math.cos(angle);
+                    const y = distance * Math.sin(angle);
+                    
+                    // Store position for linking
+                    const key = `${d.id}-${stakeholder}`;
+                    const stakeholderNode = {
+                        id: key,
+                        type: 'stakeholder',
+                        stakeholderType: stakeholder,
+                        solutionId: d.id,
+                        x: d.x + x,
+                        y: d.y + y,
+                        value: value,
+                        localX: x,
+                        localY: y
+                    };
+                    stakeholderPositions[key] = stakeholderNode;
+                    allStakeholderNodes.push(stakeholderNode);
+                    
+                    const satelliteGroup = group.append('g')
+                        .attr('class', 'stakeholder-node')
+                        .attr('transform', `translate(${x}, ${y})`)
+                        .attr('data-stakeholder-type', stakeholder)
+                        .attr('data-solution-id', d.id)
+                        .style('cursor', 'pointer')
+                        .on('click', function(event) {
+                            event.stopPropagation();
+                            handleStakeholderClick(event, stakeholderNode);
+                        });
+                    
+                    satelliteGroup.append('circle')
+                        .attr('r', radius)
+                        .attr('fill', stakeholderColors[stakeholder])
+                        .attr('stroke', '#fff')
+                        .attr('stroke-width', 1)
+                        .style('opacity', 0.8);
+                    
+                    satelliteGroup.append('text')
+                        .text(Math.round(value))
+                        .attr('dy', '0.3em');
+                });
+            });
+            
+            // Draw solution-stakeholder links
+            drawSolutionStakeholderLinks();
+            // Draw challenge-stakeholder links
+            drawStakeholderLinks();
+        }
+        
+        function drawSolutionStakeholderLinks() {
+            solutionStakeholderLinkGroup.selectAll('.solution-stakeholder-link').remove();
+            
+            const solutionStakeholderLinks = [];
+            
+            // Create links from solutions to their stakeholders
+            nodes.filter(d => d.type === 'solution').forEach(solution => {
+                Object.entries(solution.stakeholders || {}).forEach(([stakeholderType, value]) => {
+                    if (value > 0) {
+                        const stakeholderKey = `${solution.id}-${stakeholderType}`;
+                        const stakeholderPos = stakeholderPositions[stakeholderKey];
+                        
+                        if (stakeholderPos) {
+                            solutionStakeholderLinks.push({
+                                source: solution,
+                                target: stakeholderPos,
+                                stakeholderType: stakeholderType
+                            });
+                        }
+                    }
+                });
+            });
+            
+            solutionStakeholderLinkGroup.selectAll('.solution-stakeholder-link')
+                .data(solutionStakeholderLinks)
+                .enter().append('line')
+                .attr('class', 'solution-stakeholder-link')
+                .attr('x1', d => d.source.x)
+                .attr('y1', d => d.source.y)
+                .attr('x2', d => d.target.x)
+                .attr('y2', d => d.target.y);
+        }
+        
+        function drawStakeholderLinks() {
+            stakeholderLinkGroup.selectAll('.stakeholder-link').remove();
+            
+            const stakeholderLinks = [];
+            
+            // Create links from challenges to relevant stakeholders based on contribution data
+            Object.entries(challengeStakeholderContributions).forEach(([challengeId, data]) => {
+                const challenge = nodeMap[challengeId];
+                const solutionId = data.solution;
+                
+                Object.entries(data.stakeholders || {}).forEach(([stakeholderType, count]) => {
+                    const stakeholderKey = `${solutionId}-${stakeholderType}`;
+                    const stakeholderPos = stakeholderPositions[stakeholderKey];
+                    
+                    if (stakeholderPos && challenge) {
+                        stakeholderLinks.push({
+                            source: challenge,
+                            target: stakeholderPos,
+                            stakeholderType: stakeholderType,
+                            targetStakeholder: stakeholderType,
+                            targetSolution: solutionId
+                        });
+                    }
+                });
+            });
+            
+            stakeholderLinkGroup.selectAll('.stakeholder-link')
+                .data(stakeholderLinks)
+                .enter().append('line')
+                .attr('class', 'stakeholder-link')
+                .attr('x1', d => d.source.x)
+                .attr('y1', d => d.source.y)
+                .attr('x2', d => d.target.x)
+                .attr('y2', d => d.target.y);
+        }
+        
+        // Layout functions
+        function radialLayout() {
+            const factorRadius = 300;
+            const challengeRadius = 500;
+            const solutionRadius = 700;
+            
+            // Sort nodes by size (importance) within each type
+            const sortedFactors = factors.slice().sort((a, b) => (importanceScores.factors[b] || 0) - (importanceScores.factors[a] || 0));
+            const sortedChallenges = challenges.slice().sort((a, b) => (importanceScores.challenges[b] || 0) - (importanceScores.challenges[a] || 0));
+            const sortedSolutions = solutions.slice().sort((a, b) => (importanceScores.solutions[b] || 0) - (importanceScores.solutions[a] || 0));
+            
+            // Position nodes in clockwise order by size
+            nodes.forEach(node => {
+                let angle, index;
+                
+                if (node.type === 'factor') {
+                    index = sortedFactors.indexOf(node.id);
+                    angle = (index / factors.length) * 2 * Math.PI - Math.PI / 2;
+                    node.x = centerX + factorRadius * Math.cos(angle);
+                    node.y = centerY + factorRadius * Math.sin(angle);
+                } else if (node.type === 'challenge') {
+                    index = sortedChallenges.indexOf(node.id);
+                    angle = (index / challenges.length) * 2 * Math.PI - Math.PI / 2;
+                    node.x = centerX + challengeRadius * Math.cos(angle);
+                    node.y = centerY + challengeRadius * Math.sin(angle);
+                } else {
+                    index = sortedSolutions.indexOf(node.id);
+                    angle = (index / solutions.length) * 2 * Math.PI - Math.PI / 2;
+                    node.x = centerX + solutionRadius * Math.cos(angle);
+                    node.y = centerY + solutionRadius * Math.sin(angle);
+                }
+            });
+            
+            updatePositions();
+        }
+        
+        function forceLayout() {
+            const simulation = d3.forceSimulation(nodes)
+                .force('link', d3.forceLink(links).distance(d => {
+                    const sourceRadius = getNodeRadius(d.source);
+                    const targetRadius = getNodeRadius(d.target);
+                    return sourceRadius + targetRadius + 100;
+                }).strength(0.5))
+                .force('charge', d3.forceManyBody().strength(d => -150 - getNodeRadius(d) * 10))
+                .force('center', d3.forceCenter(centerX, centerY))
+                .force('collision', d3.forceCollide().radius(d => getNodeRadius(d) + 40));
+            
+            simulation.on('tick', updatePositions);
+        }
+        
+        function hierarchicalLayout() {
+            const columnWidth = width / 4;
+            const factorColumn = columnWidth;
+            const challengeColumn = columnWidth * 2;
+            const solutionColumn = columnWidth * 3;
+            
+            const positionNodes = (nodeList, column, type) => {
+                const sorted = nodeList.sort((a, b) => {
+                    const aImp = type === 'factor' ? importanceScores.factors[a] : 
+                                 type === 'challenge' ? importanceScores.challenges[a] : 
+                                 importanceScores.solutions[a];
+                    const bImp = type === 'factor' ? importanceScores.factors[b] : 
+                                 type === 'challenge' ? importanceScores.challenges[b] : 
+                                 importanceScores.solutions[b];
+                    return (bImp || 0) - (aImp || 0);
+                });
+                
+                let currentY = 100;
+                sorted.forEach(id => {
+                    const node = nodeMap[id];
+                    const radius = getNodeRadius(node);
+                    node.x = column;
+                    node.y = currentY + radius;
+                    currentY += radius * 2 + 50;
+                });
+            };
+            
+            positionNodes(factors, factorColumn, 'factor');
+            positionNodes(challenges, challengeColumn, 'challenge');
+            positionNodes(solutions, solutionColumn, 'solution');
+            
+            updatePositions();
+        }
+        
+        function updatePositions() {
+            node.attr('transform', d => `translate(${d.x}, ${d.y})`);
+            stakeholderNodes.attr('transform', d => `translate(${d.x}, ${d.y})`);
+            
+            // Clear and redraw
+            stakeholderNodes.selectAll('.stakeholder-node').remove();
+            stakeholderPositions.length = 0;
+            addStakeholderSatellites();
+            
+            link.attr('d', d => {
+                const dx = d.target.x - d.source.x;
+                const dy = d.target.y - d.source.y;
+                const dr = Math.sqrt(dx * dx + dy * dy);
+                return `M ${d.source.x},${d.source.y} A ${dr},${dr} 0 0,1 ${d.target.x},${d.target.y}`;
+            });
+        }
+        
+        // Click handlers
+        let selectedNode = null;
+        
+        function handleNodeClick(event, d) {
+            event.stopPropagation();
+            selectedNode = d;
+            showInfoCard(d);
+            highlightConnections(d);
+        }
+        
+        function handleStakeholderClick(event, stakeholderNode) {
+            event.stopPropagation();
+            selectedNode = stakeholderNode;
+            showStakeholderInfoCard(stakeholderNode);
+            highlightStakeholderConnections(stakeholderNode);
+        }
+        
+        function showInfoCard(node) {
+            const card = document.getElementById('info-card');
+            const title = document.getElementById('info-title');
+            const content = document.getElementById('info-content');
+            
+            title.textContent = node.id;
+            
+            let html = '';
+            
+            // Calculate connections
+            const connections = getNodeConnections(node);
+            
+            // Show connection summary
+            html += '<div class="info-section">';
+            html += '<h4>Connection Summary</h4>';
+            html += `<div class="info-item">
+                        <span class="info-label">Connected CSFs:</span>
+                        <span class="info-value">${connections.factors.length}</span>
+                     </div>`;
+            html += `<div class="info-item">
+                        <span class="info-label">Connected Challenges:</span>
+                        <span class="info-value">${connections.challenges.length}</span>
+                     </div>`;
+            html += `<div class="info-item">
+                        <span class="info-label">Connected Solutions:</span>
+                        <span class="info-value">${connections.solutions.length}</span>
+                     </div>`;
+            html += `<div class="info-item">
+                        <span class="info-label">Connected Stakeholders:</span>
+                        <span class="info-value">${connections.stakeholders.length}</span>
+                     </div>`;
+            html += '</div>';
+            
+            // Show details based on node type
+            if (node.type === 'factor') {
+                html += '<div class="info-section">';
+                html += '<h4>Factor Details</h4>';
+                html += `<div class="info-item">
+                            <span class="info-label">Importance:</span>
+                            <span class="info-value">${node.importance}/30</span>
+                         </div>`;
+                const rank = Object.values(importanceScores.factors).sort((a,b) => b-a).indexOf(node.importance) + 1;
+                html += `<div class="info-item">
+                            <span class="info-label">Rank:</span>
+                            <span class="info-value">${rank}/16</span>
+                         </div>`;
+                html += '</div>';
+            } else if (node.type === 'challenge') {
+                html += '<div class="info-section">';
+                html += '<h4>Challenge Details</h4>';
+                html += `<div class="info-item">
+                            <span class="info-label">Importance:</span>
+                            <span class="info-value">${node.importance}/8</span>
+                         </div>`;
+                if (node.stakeholderContribution && node.stakeholderContribution.contribution) {
+                    html += `<div class="info-item">
+                                <span class="info-label">Contribution:</span>
+                                <span class="info-value">${node.stakeholderContribution.contribution}</span>
+                             </div>`;
+                }
+                html += '</div>';
+                
+                // Show stakeholder involvement
+                if (node.stakeholderContribution && node.stakeholderContribution.stakeholders) {
+                    html += '<div class="info-section">';
+                    html += '<h4>Stakeholder Involvement</h4>';
+                    Object.entries(node.stakeholderContribution.stakeholders).forEach(([type, count]) => {
+                        html += `<div class="info-item">
+                                    <span class="info-label">${type}:</span>
+                                    <span class="info-value">${count} person(s)</span>
+                                 </div>`;
+                    });
+                    html += '</div>';
+                }
+            } else if (node.type === 'solution') {
+                html += '<div class="info-section">';
+                html += '<h4>Solution Details</h4>';
+                html += `<div class="info-item">
+                            <span class="info-label">Importance:</span>
+                            <span class="info-value">${node.importance}/17</span>
+                         </div>`;
+                html += '</div>';
+                
+                // Show stakeholder distribution
+                if (node.stakeholders && Object.keys(node.stakeholders).length > 0) {
+                    html += '<div class="info-section">';
+                    html += '<h4>Stakeholder Distribution</h4>';
+                    Object.entries(node.stakeholders).forEach(([stakeholder, value]) => {
+                        if (value > 0) {
+                            html += `<div class="info-item">
+                                        <span class="info-label">${stakeholder}:</span>
+                                        <span class="info-value">${Math.round(value)}</span>
+                                     </div>`;
+                        }
+                    });
+                    html += '</div>';
+                }
+            }
+            
+            content.innerHTML = html;
+            
+            // Position card
+            card.style.display = 'block';
+            card.style.left = (event.pageX + 20) + 'px';
+            card.style.top = (event.pageY - 20) + 'px';
+            
+            // Adjust position if too close to edge
+            const rect = card.getBoundingClientRect();
+            if (rect.right > window.innerWidth) {
+                card.style.left = (event.pageX - rect.width - 20) + 'px';
+            }
+            if (rect.bottom > window.innerHeight) {
+                card.style.top = (event.pageY - rect.height + 20) + 'px';
+            }
+        }
+        
+        function showStakeholderInfoCard(stakeholderNode) {
+            const card = document.getElementById('info-card');
+            const title = document.getElementById('info-title');
+            const content = document.getElementById('info-content');
+            
+            title.textContent = `${stakeholderNode.stakeholderType} at ${stakeholderNode.solutionId}`;
+            
+            let html = '';
+            
+            // Show stakeholder value
+            html += '<div class="info-section">';
+            html += '<h4>Stakeholder Details</h4>';
+            html += `<div class="info-item">
+                        <span class="info-label">Value:</span>
+                        <span class="info-value">${Math.round(stakeholderNode.value)}</span>
+                     </div>`;
+            html += '</div>';
+            
+            // Find connected challenges
+            const connectedChallenges = [];
+            Object.entries(challengeStakeholderContributions).forEach(([challengeId, data]) => {
+                if (data.solution === stakeholderNode.solutionId && 
+                    data.stakeholders[stakeholderNode.stakeholderType]) {
+                    connectedChallenges.push({
+                        id: challengeId,
+                        mentions: data.mentions,
+                        contribution: data.contribution,
+                        count: data.stakeholders[stakeholderNode.stakeholderType]
+                    });
+                }
+            });
+            
+            // Sort by mentions
+            connectedChallenges.sort((a, b) => b.mentions - a.mentions);
+            
+            html += '<div class="info-section">';
+            html += `<h4>Connected Challenges (${connectedChallenges.length})</h4>`;
+            connectedChallenges.forEach(({ id, mentions, contribution, count }) => {
+                html += `<div class="info-item">
+                            <span class="info-label">${id} (${contribution}):</span>
+                            <span class="info-value">${count} person(s)</span>
+                         </div>`;
+            });
+            html += '</div>';
+            
+            content.innerHTML = html;
+            
+            // Position card
+            card.style.display = 'block';
+            card.style.left = (event.pageX + 20) + 'px';
+            card.style.top = (event.pageY - 20) + 'px';
+            
+            // Adjust position if too close to edge
+            const rect = card.getBoundingClientRect();
+            if (rect.right > window.innerWidth) {
+                card.style.left = (event.pageX - rect.width - 20) + 'px';
+            }
+            if (rect.bottom > window.innerHeight) {
+                card.style.top = (event.pageY - rect.height + 20) + 'px';
+            }
+        }
+        
+        function getNodeConnections(node) {
+            const connections = {
+                factors: new Set(),
+                challenges: new Set(),
+                solutions: new Set(),
+                stakeholders: new Set()
+            };
+            
+            if (node.type === 'factor') {
+                // Find connected challenges
+                links.forEach(link => {
+                    if (link.source.id === node.id) {
+                        connections.challenges.add(link.target.id);
+                    }
+                });
+                // Find connected solutions through challenges
+                connections.challenges.forEach(challengeId => {
+                    links.forEach(link => {
+                        if (link.source.id === challengeId && link.target.type === 'solution') {
+                            connections.solutions.add(link.target.id);
+                            // Add stakeholders of this solution
+                            const solution = nodeMap[link.target.id];
+                            if (solution.stakeholders) {
+                                Object.keys(solution.stakeholders).forEach(s => {
+                                    if (solution.stakeholders[s] > 0) connections.stakeholders.add(s);
+                                });
+                            }
+                        }
+                    });
+                });
+            } else if (node.type === 'challenge') {
+                // Find connected factors
+                links.forEach(link => {
+                    if (link.target.id === node.id) {
+                        connections.factors.add(link.source.id);
+                    }
+                });
+                // Find connected solutions
+                links.forEach(link => {
+                    if (link.source.id === node.id && link.target.type === 'solution') {
+                        connections.solutions.add(link.target.id);
+                        // Add stakeholders
+                        const solution = nodeMap[link.target.id];
+                        if (solution.stakeholders) {
+                            Object.keys(solution.stakeholders).forEach(s => {
+                                if (solution.stakeholders[s] > 0) connections.stakeholders.add(s);
+                            });
+                        }
+                    }
+                });
+            } else if (node.type === 'solution') {
+                // Find connected challenges
+                links.forEach(link => {
+                    if (link.target.id === node.id) {
+                        connections.challenges.add(link.source.id);
+                        // Find factors through challenges
+                        links.forEach(link2 => {
+                            if (link2.target.id === link.source.id) {
+                                connections.factors.add(link2.source.id);
+                            }
+                        });
+                    }
+                });
+                // Add stakeholders
+                if (node.stakeholders) {
+                    Object.keys(node.stakeholders).forEach(s => {
+                        if (node.stakeholders[s] > 0) connections.stakeholders.add(s);
+                    });
+                }
+            }
+            
+            return {
+                factors: Array.from(connections.factors),
+                challenges: Array.from(connections.challenges),
+                solutions: Array.from(connections.solutions),
+                stakeholders: Array.from(connections.stakeholders)
+            };
+        }
+        
+        function highlightConnections(centerNode) {
+            const connections = getNodeConnections(centerNode);
+            const allConnected = new Set([
+                centerNode.id,
+                ...connections.factors,
+                ...connections.challenges,
+                ...connections.solutions
+            ]);
+            
+            // Highlight nodes
+            node.classed('selected', n => n.id === centerNode.id)
+                .classed('highlighted', n => allConnected.has(n.id) && n.id !== centerNode.id)
+                .classed('dimmed', n => !allConnected.has(n.id));
+            
+            // Highlight links
+            link.classed('highlighted', l => 
+                (allConnected.has(l.source.id) && allConnected.has(l.target.id)))
+                .classed('dimmed', l => 
+                !(allConnected.has(l.source.id) && allConnected.has(l.target.id)));
+            
+            // Highlight stakeholder links
+            if (centerNode.type === 'solution') {
+                solutionStakeholderLinkGroup.selectAll('.solution-stakeholder-link')
+                    .classed('highlighted', l => l.source.id === centerNode.id)
+                    .classed('dimmed', l => l.source.id !== centerNode.id);
+                
+                stakeholderLinkGroup.selectAll('.stakeholder-link')
+                    .classed('highlighted', l => l.targetSolution === centerNode.id)
+                    .classed('dimmed', l => l.targetSolution !== centerNode.id);
+                
+                stakeholderNodes.selectAll('.stakeholder-node')
+                    .classed('highlighted', function() {
+                        const solutionId = d3.select(this).attr('data-solution-id');
+                        return solutionId === centerNode.id;
+                    })
+                    .classed('dimmed', function() {
+                        const solutionId = d3.select(this).attr('data-solution-id');
+                        return solutionId !== centerNode.id;
+                    });
+            } else if (centerNode.type === 'challenge') {
+                // Find the connected solution
+                let connectedSolution = null;
+                links.forEach(link => {
+                    if (link.source.id === centerNode.id && link.target.type === 'solution') {
+                        connectedSolution = link.target.id;
+                    }
+                });
+                
+                // Highlight relevant stakeholder links
+                if (centerNode.stakeholderContribution && centerNode.stakeholderContribution.stakeholders) {
+                    stakeholderLinkGroup.selectAll('.stakeholder-link')
+                        .classed('highlighted', l => l.source.id === centerNode.id)
+                        .classed('dimmed', l => l.source.id !== centerNode.id);
+                    
+                    // Highlight relevant stakeholder nodes
+                    stakeholderNodes.selectAll('.stakeholder-node')
+                        .classed('highlighted', function() {
+                            const solutionId = d3.select(this).attr('data-solution-id');
+                            const stakeholderType = d3.select(this).attr('data-stakeholder-type');
+                            return solutionId === connectedSolution && 
+                                   centerNode.stakeholderContribution.stakeholders[stakeholderType] > 0;
+                        })
+                        .classed('dimmed', function() {
+                            const solutionId = d3.select(this).attr('data-solution-id');
+                            const stakeholderType = d3.select(this).attr('data-stakeholder-type');
+                            return !(solutionId === connectedSolution && 
+                                   centerNode.stakeholderContribution.stakeholders[stakeholderType] > 0);
+                        });
+                } else {
+                    stakeholderLinkGroup.selectAll('.stakeholder-link')
+                        .classed('highlighted', false)
+                        .classed('dimmed', true);
+                    
+                    stakeholderNodes.selectAll('.stakeholder-node')
+                        .classed('highlighted', false)
+                        .classed('dimmed', true);
+                }
+                
+                solutionStakeholderLinkGroup.selectAll('.solution-stakeholder-link')
+                    .classed('highlighted', false)
+                    .classed('dimmed', true);
+            } else {
+                stakeholderLinkGroup.selectAll('.stakeholder-link')
+                    .classed('highlighted', false)
+                    .classed('dimmed', true);
+                
+                solutionStakeholderLinkGroup.selectAll('.solution-stakeholder-link')
+                    .classed('highlighted', false)
+                    .classed('dimmed', true);
+                
+                stakeholderNodes.selectAll('.stakeholder-node')
+                    .classed('highlighted', false)
+                    .classed('dimmed', true);
+            }
+        }
+        
+        function highlightStakeholderConnections(stakeholderNode) {
+            // Find connected challenges
+            const connectedChallenges = new Set();
+            Object.entries(challengeStakeholderContributions).forEach(([challengeId, data]) => {
+                if (data.solution === stakeholderNode.solutionId && 
+                    data.stakeholders[stakeholderNode.stakeholderType]) {
+                    connectedChallenges.add(challengeId);
+                }
+            });
+            
+            // Highlight nodes
+            node.classed('selected', false)
+                .classed('highlighted', n => 
+                    n.id === stakeholderNode.solutionId || connectedChallenges.has(n.id))
+                .classed('dimmed', n => 
+                    n.id !== stakeholderNode.solutionId && !connectedChallenges.has(n.id));
+            
+            // Highlight stakeholder node
+            stakeholderNodes.selectAll('.stakeholder-node')
+                .classed('selected', function() {
+                    const type = d3.select(this).attr('data-stakeholder-type');
+                    const solutionId = d3.select(this).attr('data-solution-id');
+                    return type === stakeholderNode.stakeholderType && solutionId === stakeholderNode.solutionId;
+                })
+                .classed('highlighted', false)
+                .classed('dimmed', function() {
+                    const type = d3.select(this).attr('data-stakeholder-type');
+                    const solutionId = d3.select(this).attr('data-solution-id');
+                    return !(type === stakeholderNode.stakeholderType && solutionId === stakeholderNode.solutionId);
+                });
+            
+            // Highlight links
+            link.classed('highlighted', l => 
+                (l.source.type === 'challenge' && connectedChallenges.has(l.source.id) && 
+                 l.target.id === stakeholderNode.solutionId))
+                .classed('dimmed', l => 
+                !(l.source.type === 'challenge' && connectedChallenges.has(l.source.id) && 
+                  l.target.id === stakeholderNode.solutionId));
+            
+            stakeholderLinkGroup.selectAll('.stakeholder-link')
+                .classed('highlighted', l => 
+                    l.targetStakeholder === stakeholderNode.stakeholderType && 
+                    l.targetSolution === stakeholderNode.solutionId)
+                .classed('dimmed', l => 
+                    !(l.targetStakeholder === stakeholderNode.stakeholderType && 
+                      l.targetSolution === stakeholderNode.solutionId));
+            
+            solutionStakeholderLinkGroup.selectAll('.solution-stakeholder-link')
+                .classed('highlighted', l => 
+                    l.source.id === stakeholderNode.solutionId && 
+                    l.stakeholderType === stakeholderNode.stakeholderType)
+                .classed('dimmed', l => 
+                    !(l.source.id === stakeholderNode.solutionId && 
+                      l.stakeholderType === stakeholderNode.stakeholderType));
+        }
+        
+        // Close info card
+        window.closeInfoCard = function() {
+            document.getElementById('info-card').style.display = 'none';
+            selectedNode = null;
+            
+            // Reset highlights
+            node.classed('selected', false)
+                .classed('highlighted', false)
+                .classed('dimmed', false);
+            
+            link.classed('highlighted', false)
+                .classed('dimmed', false);
+            
+            stakeholderLinkGroup.selectAll('.stakeholder-link')
+                .classed('highlighted', false)
+                .classed('dimmed', false);
+            
+            solutionStakeholderLinkGroup.selectAll('.solution-stakeholder-link')
+                .classed('highlighted', false)
+                .classed('dimmed', false);
+            
+            stakeholderNodes.selectAll('.stakeholder-node')
+                .classed('selected', false)
+                .classed('highlighted', false)
+                .classed('dimmed', false);
+        };
+        
+        // Click outside to close
+        svg.on('click', function() {
+            if (selectedNode) {
+                closeInfoCard();
+            }
+        });
+        
+        // Layout switcher
+        window.setLayout = function(type) {
+            document.querySelectorAll('.control-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            switch(type) {
+                case 'radial':
+                    radialLayout();
+                    break;
+                case 'force':
+                    forceLayout();
+                    break;
+                case 'hierarchical':
+                    hierarchicalLayout();
+                    break;
+            }
+        };
+        
+        // Initialize with radial layout
+        radialLayout();
+        
+        // Initial zoom to fit
+        setTimeout(() => {
+            const bounds = g.node().getBBox();
+            const fullWidth = bounds.width;
+            const fullHeight = bounds.height;
+            const midX = bounds.x + fullWidth / 2;
+            const midY = bounds.y + fullHeight / 2;
+            const scale = 0.6 / Math.max(fullWidth / width, fullHeight / height);
+            const translate = [width / 2 - scale * midX, height / 2 - scale * midY];
+            
+            svg.call(zoom.transform, d3.zoomIdentity.translate(translate[0], translate[1]).scale(scale));
+        }, 100);
+    </script>
+</body>
+</html>
