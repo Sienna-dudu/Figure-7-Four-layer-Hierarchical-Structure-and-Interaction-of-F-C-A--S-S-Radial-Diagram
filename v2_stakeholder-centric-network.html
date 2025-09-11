@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stakeholder-Centric Challenge Network</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            margin: 0;
+            padding: 0;
+            background: #f5f5f5;
+            color: #333;
+        }
+        
+        #container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+        
+        .info-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            max-width: 300px;
+        }
+        
+        .info-panel h3 {
+            margin: 0 0 10px 0;
+            font-size: 18px;
+        }
+        
+        .stats {
+            font-size: 14px;
+            line-height: 1.6;
+        }
+        
+        .stats-item {
+            display: flex;
+            justify-content: space-between;
+            margin: 5px 0;
+            padding: 5px 0;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .legend {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin: 5px 0;
+        }
+        
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            margin-right: 10px;
+        }
+        
+        .controls {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .control-btn {
+            padding: 8px 15px;
+            margin: 5px;
+            background: #e0e0e0;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .control-btn:hover {
+            background: #d0d0d0;
+        }
+        
+        .control-btn.active {
+            background: #2196F3;
+            color: white;
+        }
+        
+        svg {
+            width: 100%;
+            height: 100%;
+        }
+        
+        .node {
+            cursor: pointer;
+        }
+        
+        .node text {
+            font-size: 11px;
+            text-anchor: middle;
+            pointer-events: none;
+        }
+        
+        .stakeholder-node text {
+            font-weight: bold;
+            font-size: 14px;
+        }
+        
+        .link {
+            fill: none;
+            stroke-opacity: 0.6;
+            transition: all 0.3s;
+        }
+        
+        .link:hover {
+            stroke-opacity: 1;
+            stroke-width: 3;
+        }
+        
+        .node.highlighted circle {
+            stroke: #333;
+            stroke-width: 3;
+        }
+        
+        .node.dimmed {
+            opacity: 0.2;
+        }
+        
+        .link.highlighted {
+            stroke-opacity: 1;
+            stroke-width: 2.5;
+        }
+        
+        .link.dimmed {
+            opacity: 0.1;
+        }
+        
+        #tooltip {
+            position: absolute;
+            padding: 10px;
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            border-radius: 5px;
+            font-size: 12px;
+            pointer-events: none;
+            display: none;
+            white-space: pre-line;
+            max-width: 250px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div class="info-panel">
+            <h3>Network Overview</h3>
+            <div class="stats">
+                <div class="stats-item">
+                    <span>Total Challenges:</span>
+                    <span><strong>42</strong></span>
+                </div>
+                <div class="stats-item">
+                    <span>Total Mentions:</span>
+                    <span><strong>96</strong></span>
+                </div>
+                <div class="stats-item">
+                    <span>Highest Consensus:</span>
+                    <span><strong>C3.1 (80%)</strong></span>
+                </div>
+                <div class="stats-item">
+                    <span>Single Group Only:</span>
+                    <span><strong>15 (35.7%)</strong></span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="controls">
+            <button class="control-btn active" onclick="showAllConnections()">Show All</button>
+            <button class="control-btn" onclick="filterByStakeholder('Developer')">Developer</button>
+            <button class="control-btn" onclick="filterByStakeholder('Contractor')">Contractor</button>
+            <button class="control-btn" onclick="filterByStakeholder('Designer')">Designer</button>
+            <button class="control-btn" onclick="filterByStakeholder('DfSP')">DfSP</button>
+            <button class="control-btn" onclick="filterByStakeholder('Others')">Others</button>
+        </div>
+        
+        <div class="legend">
+            <h4 style="margin: 0 0 10px 0;">Stakeholders</h4>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #FF6B6B;"></div>
+                <span>Developer</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #4ECDC4;"></div>
+                <span>DfS Professional</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #45B7D1;"></div>
+                <span>Designer</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #F7DC6F;"></div>
+                <span>Contractor</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #BB8FCE;"></div>
+                <span>Others</span>
+            </div>
+        </div>
+        
+        <div id="tooltip"></div>
+    </div>
+
+    <script>
+        // Stakeholder data
+        const stakeholders = [
+            { id: 'Developer', color: '#FF6B6B', count: 30 },
+            { id: 'DfSP', color: '#4ECDC4', count: 20 },
+            { id: 'Designer', color: '#45B7D1', count: 17 },
+            { id: 'Contractor', color: '#F7DC6F', count: 14 },
+            { id: 'Others', color: '#BB8FCE', count: 15 }
+        ];
+        
+        // Challenge data with stakeholder connections
+        const challenges = [
+            { id: 'C3.1', mentions: 8, stakeholders: ['Developer', 'Contractor', 'DfSP', 'Others'] },
+            { id: 'C2.9', mentions: 5, stakeholders: ['Developer', 'DfSP'] },
+            { id: 'C1.4', mentions: 4, stakeholders: ['Developer', 'Designer', 'DfSP'] },
+            { id: 'C1.6', mentions: 4, stakeholders: ['Contractor', 'DfSP', 'Others'] },
+            { id: 'C2.2', mentions: 4, stakeholders: ['Developer', 'Designer'] },
+            { id: 'C2.4', mentions: 4, stakeholders: ['Developer', 'Contractor', 'DfSP'] },
+            { id: 'C3.6', mentions: 4, stakeholders: ['Developer', 'Contractor', 'Designer', 'DfSP'] },
+            { id: 'C1.7', mentions: 3, stakeholders: ['Developer', 'Designer', 'Others'] },
+            { id: 'C2.1', mentions: 3, stakeholders: ['Developer', 'Designer', 'DfSP'] },
+            { id: 'C2.3', mentions: 3, stakeholders: ['Developer', 'Designer'] },
+            { id: 'C2.7', mentions: 3, stakeholders: ['Designer', 'DfSP', 'Others'] },
+            { id: 'C2.8', mentions: 3, stakeholders: ['Designer', 'Others'] },
+            { id: 'C2.11', mentions: 3, stakeholders: ['DfSP'] },
+            { id: 'C2.16', mentions: 3, stakeholders: ['Contractor', 'Designer', 'DfSP'] },
+            { id: 'C3.5', mentions: 3, stakeholders: ['Designer', 'DfSP', 'Others'] },
+            { id: 'C1.2', mentions: 2, stakeholders: ['Contractor', 'Others'] },
+            { id: 'C1.8', mentions: 2, stakeholders: ['Developer', 'Others'] },
+            { id: 'C2.6', mentions: 2, stakeholders: ['Developer', 'Others'] },
+            { id: 'C2.10', mentions: 2, stakeholders: ['Developer'] },
+            { id: 'C2.12', mentions: 2, stakeholders: ['DfSP', 'Others'] },
+            { id: 'C2.17', mentions: 2, stakeholders: ['Developer', 'DfSP'] },
+            { id: 'C2.18', mentions: 2, stakeholders: ['Developer', 'Others'] },
+            { id: 'C2.20', mentions: 2, stakeholders: ['Designer', 'DfSP'] },
+            { id: 'C2.15', mentions: 2, stakeholders: ['Developer'] },
+            { id: 'C3.2', mentions: 2, stakeholders: ['Developer', 'Contractor'] },
+            { id: 'C3.4', mentions: 2, stakeholders: ['Developer', 'Designer'] },
+            { id: 'C3.7', mentions: 2, stakeholders: ['Contractor', 'Designer'] },
+            { id: 'C1.1', mentions: 1, stakeholders: ['Contractor'] },
+            { id: 'C1.3', mentions: 1, stakeholders: ['Developer'] },
+            { id: 'C1.5', mentions: 1, stakeholders: ['DfSP'] },
+            { id: 'C1.9', mentions: 1, stakeholders: ['DfSP'] },
+            { id: 'C1.10', mentions: 1, stakeholders: ['Designer'] },
+            { id: 'C1.11', mentions: 1, stakeholders: ['Developer'] },
+            { id: 'C1.12', mentions: 1, stakeholders: ['Others'] },
+            { id: 'C2.5', mentions: 1, stakeholders: ['Contractor'] },
+            { id: 'C2.13', mentions: 1, stakeholders: ['Designer'] },
+            { id: 'C2.14', mentions: 1, stakeholders: ['Contractor'] },
+            { id: 'C2.19', mentions: 1, stakeholders: ['Designer'] },
+            { id: 'C2.21', mentions: 1, stakeholders: ['DfSP'] },
+            { id: 'C3.3', mentions: 1, stakeholders: ['Others'] },
+            { id: 'C3.8', mentions: 1, stakeholders: ['Developer'] },
+            { id: 'C3.9', mentions: 1, stakeholders: ['Contractor'] }
+        ];
+        
+        // Set up dimensions
+        const width = window.innerWidth;
+        const height = window.innerHeight;
+        const centerX = width / 2;
+        const centerY = height / 2;
+        
+        // Create SVG
+        const svg = d3.select('#container')
+            .append('svg')
+            .attr('width', width)
+            .attr('height', height);
+        
+        const g = svg.append('g');
+        
+        // Add zoom
+        const zoom = d3.zoom()
+            .scaleExtent([0.5, 3])
+            .on('zoom', (event) => {
+                g.attr('transform', event.transform);
+            });
+        
+        svg.call(zoom);
+        
+        // Create nodes data
+        const nodes = [];
+        const nodeMap = {};
+        
+        // Add stakeholder nodes (center)
+        const stakeholderRadius = 150;
+        stakeholders.forEach((s, i) => {
+            const angle = (i / stakeholders.length) * 2 * Math.PI - Math.PI / 2;
+            const node = {
+                id: s.id,
+                type: 'stakeholder',
+                x: centerX + stakeholderRadius * Math.cos(angle),
+                y: centerY + stakeholderRadius * Math.sin(angle),
+                color: s.color,
+                count: s.count
+            };
+            nodes.push(node);
+            nodeMap[s.id] = node;
+        });
+        
+        // Add challenge nodes (outer ring)
+        const challengeRadius = 400;
+        challenges.forEach((c, i) => {
+            const angle = (i / challenges.length) * 2 * Math.PI - Math.PI / 2;
+            const node = {
+                id: c.id,
+                type: 'challenge',
+                x: centerX + challengeRadius * Math.cos(angle),
+                y: centerY + challengeRadius * Math.sin(angle),
+                mentions: c.mentions,
+                stakeholders: c.stakeholders
+            };
+            nodes.push(node);
+            nodeMap[c.id] = node;
+        });
+        
+        // Create links
+        const links = [];
+        challenges.forEach(c => {
+            c.stakeholders.forEach(s => {
+                links.push({
+                    source: nodeMap[s],
+                    target: nodeMap[c.id],
+                    stakeholder: s,
+                    challenge: c.id,
+                    mentions: c.mentions
+                });
+            });
+        });
+        
+        // Draw links
+        const link = g.append('g')
+            .selectAll('.link')
+            .data(links)
+            .enter().append('line')
+            .attr('class', 'link')
+            .attr('x1', d => d.source.x)
+            .attr('y1', d => d.source.y)
+            .attr('x2', d => d.target.x)
+            .attr('y2', d => d.target.y)
+            .attr('stroke', d => d.source.color)
+            .attr('stroke-width', d => Math.sqrt(d.mentions))
+            .style('cursor', 'pointer')
+            .on('mouseover', function(event, d) {
+                d3.select(this).attr('stroke-width', d => Math.sqrt(d.mentions) * 2);
+                showTooltip(event, `${d.stakeholder} → ${d.challenge} (${d.mentions} mentions)`);
+            })
+            .on('mouseout', function(event, d) {
+                d3.select(this).attr('stroke-width', d => Math.sqrt(d.mentions));
+                hideTooltip();
+            });
+        
+        // Draw nodes
+        const node = g.append('g')
+            .selectAll('.node')
+            .data(nodes)
+            .enter().append('g')
+            .attr('class', d => `node ${d.type}-node`)
+            .attr('transform', d => `translate(${d.x},${d.y})`)
+            .on('click', handleNodeClick);
+        
+        // Add circles
+        node.append('circle')
+            .attr('r', d => {
+                if (d.type === 'stakeholder') {
+                    return 20 + Math.sqrt(d.count) * 3;
+                } else {
+                    return 5 + Math.sqrt(d.mentions) * 4;
+                }
+            })
+            .attr('fill', d => {
+                if (d.type === 'stakeholder') {
+                    return d.color;
+                } else {
+                    // Color based on consensus level
+                    const consensusLevel = d.stakeholders.length;
+                    if (consensusLevel >= 4) return '#4CAF50'; // High consensus
+                    else if (consensusLevel === 3) return '#FF9800'; // Medium consensus
+                    else if (consensusLevel === 2) return '#2196F3'; // Low consensus
+                    else return '#F44336'; // Critical (single stakeholder)
+                }
+            })
+            .attr('stroke', '#fff')
+            .attr('stroke-width', 2);
+        
+        // Add labels
+        node.append('text')
+            .text(d => d.id)
+            .attr('dy', d => d.type === 'stakeholder' ? 0.3 : -10)
+            .attr('fill', d => d.type === 'stakeholder' ? '#fff' : '#333');
+        
+        // Add count labels for challenges
+        node.filter(d => d.type === 'challenge')
+            .append('text')
+            .text(d => d.mentions)
+            .attr('dy', 0.3)
+            .attr('font-size', 10)
+            .attr('fill', '#666');
+        
+        // Add tooltips for nodes
+        node.on('mouseover', function(event, d) {
+            if (d.type === 'stakeholder') {
+                showTooltip(event, `${d.id}: ${d.count} contributions`);
+            } else {
+                const consensusLevel = d.stakeholders.length;
+                const consensusText = consensusLevel >= 4 ? 'High' : 
+                                    consensusLevel === 3 ? 'Medium' : 
+                                    consensusLevel === 2 ? 'Low' : 'Critical';
+                showTooltip(event, `${d.id}: ${d.mentions} mentions\nConsensus: ${consensusText} (${d.stakeholders.length} groups)\nGroups: ${d.stakeholders.join(', ')}`);
+            }
+        })
+        .on('mouseout', hideTooltip);
+        
+        // Interaction functions
+        function handleNodeClick(event, d) {
+            event.stopPropagation();
+            
+            if (d.type === 'stakeholder') {
+                highlightStakeholderConnections(d.id);
+            } else {
+                highlightChallengeConnections(d.id);
+            }
+        }
+        
+        function highlightStakeholderConnections(stakeholderId) {
+            // Dim all elements first
+            node.classed('dimmed', true);
+            link.classed('dimmed', true);
+            
+            // Highlight the stakeholder and its connections
+            node.classed('dimmed', n => n.id !== stakeholderId && 
+                         !(n.type === 'challenge' && n.stakeholders.includes(stakeholderId)))
+                .classed('highlighted', n => n.id === stakeholderId);
+            
+            link.classed('dimmed', l => l.stakeholder !== stakeholderId)
+                .classed('highlighted', l => l.stakeholder === stakeholderId);
+        }
+        
+        function highlightChallengeConnections(challengeId) {
+            const challenge = nodeMap[challengeId];
+            
+            // Dim all elements first
+            node.classed('dimmed', true);
+            link.classed('dimmed', true);
+            
+            // Highlight the challenge and its stakeholders
+            node.classed('dimmed', n => n.id !== challengeId && 
+                         !(n.type === 'stakeholder' && challenge.stakeholders.includes(n.id)))
+                .classed('highlighted', n => n.id === challengeId);
+            
+            link.classed('dimmed', l => l.challenge !== challengeId)
+                .classed('highlighted', l => l.challenge === challengeId);
+        }
+        
+        // Filter functions
+        window.filterByStakeholder = function(stakeholderId) {
+            // Update button states
+            document.querySelectorAll('.control-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            highlightStakeholderConnections(stakeholderId);
+        };
+        
+        window.showAllConnections = function() {
+            // Update button states
+            document.querySelectorAll('.control-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            // Reset all highlights
+            node.classed('dimmed', false).classed('highlighted', false);
+            link.classed('dimmed', false).classed('highlighted', false);
+        };
+        
+        // Tooltip functions
+        function showTooltip(event, text) {
+            const tooltip = document.getElementById('tooltip');
+            tooltip.style.display = 'block';
+            tooltip.style.left = (event.pageX + 10) + 'px';
+            tooltip.style.top = (event.pageY - 25) + 'px';
+            tooltip.textContent = text;
+        }
+        
+        function hideTooltip() {
+            document.getElementById('tooltip').style.display = 'none';
+        }
+        
+        // Click outside to reset
+        svg.on('click', function() {
+            showAllConnections();
+            document.querySelector('.control-btn').classList.add('active');
+        });
+        
+        // Initial zoom to fit
+        setTimeout(() => {
+            const bounds = g.node().getBBox();
+            const fullWidth = bounds.width;
+            const fullHeight = bounds.height;
+            const midX = bounds.x + fullWidth / 2;
+            const midY = bounds.y + fullHeight / 2;
+            const scale = 0.9 / Math.max(fullWidth / width, fullHeight / height);
+            const translate = [width / 2 - scale * midX, height / 2 - scale * midY];
+            
+            svg.call(zoom.transform, d3.zoomIdentity.translate(translate[0], translate[1]).scale(scale));
+        }, 100);
+    </script>
+</body>
+</html>
